@@ -1,4 +1,7 @@
 shell-integration-features = no-cursor
 background = 000000
 font-family = JetBrains Mono
-font-size = 35
+font-size = 25
+
+# Optional override managed by the White + Paper toggle.
+config-file = ?paper-mode.conf

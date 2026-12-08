@@ -161,3 +161,21 @@ export PATH=$PATH:$HOME/.local/opt/go/bin
 export PATH="$HOME/.cargo/bin:$PATH"
 export PATH="$HOME/.npm-global/bin:$PATH"
 export PATH=$PATH:$HOME/go/bin
+
+export PATH="/home/ilyaas/.cache/.bun/bin:$PATH"
+
+# opencode
+export PATH=/home/ilyaas/.opencode/bin:$PATH
+
+# >>> Codex installer >>>
+export PATH="/home/ilyaas/.local/bin:$PATH"
+# <<< Codex installer <<<
+export PATH="$HOME/Library/Android/sdk/platform-tools:$PATH"
+export PATH="$HOME/.npm-global/bin:$PATH"
+export GITHUB_TOKEN="$(gh auth token 2>/dev/null)"
+
+# >>> grok installer >>>
+export PATH="$HOME/.grok/bin:$PATH"
+fpath=(~/.grok/completions/zsh $fpath)
+autoload -Uz compinit && compinit -C
+# <<< grok installer <<<

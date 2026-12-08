@@ -5,7 +5,21 @@
 ---- MONITORS ----
 ------------------
 
-hl.monitor({ output = "HDMI-A-1", mode = "preferred", position = "auto-up", scale = 1, bitdepth = 10, cm = "hdr" })
+hl.monitor({
+	output = "HDMI-A-1",
+	mode = "preferred",
+	position = "auto-up",
+	scale = 1,
+})
+-- Bigme B13 Pro (13.3" Kaleido 3 E-Ink, 3200x2400 @ 60Hz, SDR 8-bit, 2x integer scale)
+hl.monitor({
+	output = "desc:CPO ICND 8001H0",
+	mode = "3200x2400@60",
+	position = "auto-up",
+	scale = 2,
+	bitdepth = 8,
+	cm = "srgb",
+})
 hl.monitor({
 	output = "desc:AOC 27E2UA RLTR9HA000910",
 	mode = "preferred",
@@ -51,9 +65,21 @@ local browser = "zen-browser"
 -------------------
 
 hl.on("hyprland.start", function()
-	hl.exec_cmd("hyprpolkitagent & hyprsunset & hyprpaper & dunst & udiskie")
+	-- graphical-session.target is Requisite= for xdg-desktop-portal.service, so
+	-- without it the portal frontend can never activate and ScreenCast
+	-- (screen sharing in browsers) fails. It also pulls in hyprpolkitagent.
+	hl.exec_cmd("systemctl --user start graphical-session.target")
+	hl.exec_cmd("hyprsunset & hyprpaper & dunst & udiskie")
 	hl.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/battery-alert.sh")
 	hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
+end)
+
+-- Keep a usable screen if the Bigme disappears during Paper mode.
+hl.on("monitor.removed", function()
+	hl.exec_cmd("python3 " .. os.getenv("HOME") .. "/.config/hypr/scripts/toggle-paper.py recover")
+end)
+hl.on("config.reloaded", function()
+	hl.exec_cmd("python3 " .. os.getenv("HOME") .. "/.config/hypr/scripts/toggle-paper.py sync")
 end)
 
 -------------------------------
@@ -66,6 +92,7 @@ hl.env("HYPRCURSOR_SIZE", "24")
 -----------------------
 ---- LOOK AND FEEL ----
 -----------------------
+
 
 hl.config({
 	general = {
@@ -87,6 +114,10 @@ hl.config({
 		rounding = 0,
 		active_opacity = 1.0,
 		inactive_opacity = 1.0,
+
+		shadow = {
+			enabled = false,
+		},
 
 		blur = {
 			enabled = false,
@@ -160,6 +191,7 @@ hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))
 hl.bind(mainMod .. " + B", hl.dsp.exec_cmd(browser))
 hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("standard-notes"))
 hl.bind(mainMod .. " + S", hl.dsp.exec_cmd("signal"))
+hl.bind("SUPER + SHIFT + P", hl.dsp.exec_cmd("python3 " .. os.getenv("HOME") .. "/.config/hypr/scripts/toggle-paper.py"))
 hl.bind(mainMod .. " + K", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/split_keeb_layout.sh show"))
 hl.bind(
 	mainMod .. " + K",
@@ -169,7 +201,7 @@ hl.bind(
 hl.bind(
 	mainMod .. " + L",
 	hl.dsp.exec_cmd(
-		"brightnessctl -d kbd_backlight g | grep -q '^0$' && brightnessctl -d kbd_backlight s 255 || brightnessctl -d kbd_backlight s 0"
+		"brightnessctl -d kbd_backlight g | grep -q '^0$' && brightnessctl -d kbd_backlight s 1% || brightnessctl -d kbd_backlight s 0"
 	)
 )
 
@@ -240,3 +272,10 @@ hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO
 hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"))
 hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"))
 hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"))
+
+-- Hex dictation. Hex registers these actions with Hyprland's GlobalShortcuts
+-- portal, but the portal never assigns a key (it ignores the preferred
+-- trigger), so bind the key Hex's Settings records here.
+hl.bind("CTRL + grave", hl.dsp.global("hex:dictation"))
+hl.bind("CTRL + ALT + V", hl.dsp.global("hex:paste-last"))
+hl.bind("F9", hl.dsp.global("hex:capture"))
