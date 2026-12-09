@@ -14,10 +14,10 @@ hl.unbind("SUPER + W")
 hl.unbind("SUPER + Q")
 o.bind("SUPER + Q", "Close window", hl.dsp.window.close())
 
--- Launcher: Super+R (moved from Super+SPACE; matches the Asahi/Mac muscle memory).
+-- Launcher: Super+R (moved from Super+SPACE; instant native Omarchy menu shortcut).
 hl.unbind("SUPER + SPACE")
 hl.unbind("SUPER + R")
-o.bind("SUPER + R", "Omarchy menu", "omarchy-menu toggle")
+o.bind("SUPER + R", "Omarchy menu", { menu = "root" })
 
 -- Apps (Asahi muscle memory)
 hl.unbind("SUPER + E")
@@ -28,7 +28,7 @@ hl.unbind("SUPER + N")
 o.bind("SUPER + N", "Standard Notes", "env DESKTOPINTEGRATION=false /usr/bin/standard-notes")
 -- Overrides Omarchy's default SUPER+S scratchpad toggle (magic scratchpad lives on SUPER+M below).
 hl.unbind("SUPER + S")
-o.bind("SUPER + S", "Signal", "signal-desktop")
+o.bind("SUPER + S", "Signal", { launch = "signal-desktop" })
 
 -- Special workspace / scratchpad (overrides Omarchy's SUPER+M minimize-to-dock).
 hl.unbind("SUPER + M")
@@ -45,9 +45,9 @@ o.bind("SUPER + SHIFT + M", "Move window to magic scratchpad", hl.dsp.window.mov
 hl.unbind("SUPER + SHIFT + K")
 o.bind("SUPER + SHIFT + K", "Keyboard layout", home .. "/.config/hypr/scripts/kb-layout-overlay.sh toggle")
 
--- White + Paper mode toggle (Bigme B13 Pro / e-ink friendly theme & display switch).
+-- Paper Mode plugin toggle (left-click bar widget or Super+Shift+P; right-click bar widget for Grayscale/Paper/E-Ink).
 hl.unbind("SUPER + SHIFT + P")
-o.bind("SUPER + SHIFT + P", "Toggle White + Paper mode", "python3 " .. home .. "/.config/hypr/scripts/toggle-paper.py")
+o.bind("SUPER + SHIFT + P", "Toggle Paper mode", "omarchy-shell paper-mode toggle")
 
 -- Keyboard backlight toggle (overrides Omarchy's SUPER+L layout cycle).
 hl.unbind("SUPER + L")
@@ -65,11 +65,11 @@ o.bind(
   [[sh -c 'zen-browser --new-window "https://x.com/intent/tweet" & sleep 1.2 && hyprctl dispatch setfloating active && hyprctl dispatch resizeactive exact 600 650 && hyprctl dispatch centerwindow && hyprctl dispatch pin active']]
 )
 
--- Screenshots (uses hyprshot if installed, falls back to Omarchy's capture tool).
+-- Screenshots (Omarchy native capture).
 hl.unbind("SUPER + P")
-o.bind("SUPER + P", "Screenshot region", "sh -c 'command -v hyprshot >/dev/null && exec hyprshot -m region || exec omarchy-capture-screenshot'")
+o.bind("SUPER + P", "Screenshot region", "omarchy-capture-screenshot")
 hl.unbind("SUPER + SHIFT + PRINT")
-o.bind("SUPER + SHIFT + PRINT", "Screenshot region (clipboard)", "sh -c 'command -v hyprshot >/dev/null && exec hyprshot -m region --clipboard-only || exec omarchy-capture-screenshot'")
+o.bind("SUPER + SHIFT + PRINT", "Screenshot region (clipboard)", "omarchy-capture-screenshot")
 
 -- Move active window across monitors (overrides Omarchy's SUPER+CTRL+LEFT/RIGHT group focus).
 hl.unbind("SUPER + CTRL + LEFT")

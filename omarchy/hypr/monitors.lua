@@ -45,11 +45,3 @@ hl.monitor({
   supports_hdr = 1,
   supports_wide_color = 1,
 })
-
--- Keep a usable screen if the Bigme disappears during Paper mode.
-hl.on("monitor.removed", function()
-  hl.exec_cmd("python3 " .. os.getenv("HOME") .. "/.config/hypr/scripts/toggle-paper.py recover")
-end)
-hl.on("config.reloaded", function()
-  hl.exec_cmd("python3 " .. os.getenv("HOME") .. "/.config/hypr/scripts/toggle-paper.py sync")
-end)

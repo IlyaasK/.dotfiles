@@ -1,6 +1,6 @@
 # IlyaasK's Dotfiles
 
-These are my personal dotfiles, configured specifically for **Fedora Asahi Remix** and **macOS**. They use GNU Stow to cleanly symlink configuration files without cluttering the system.
+These are my personal dotfiles, configured for **Omarchy Linux** (Arch + Hyprland + Quickshell), **Fedora Asahi Remix**, and **macOS**. On Fedora/macOS they use GNU Stow (`base/`); on Omarchy they apply native overrides from `omarchy/` without clobbering Omarchy-managed configs.
 
 ## Setup Instructions
 
@@ -51,13 +51,20 @@ This script will:
 4. Install and start JankyBorders (for active window borders)
 5. Set your desktop wallpaper
 
-### 5. Omarchy (Arch-based)
-Omarchy is Arch-based (Hyprland + Quickshell). One-shot setup:
+### 5. Omarchy (Arch-based — x86_64 & Apple Silicon)
+Omarchy is Arch-based (Hyprland Lua + Quickshell). One-shot setup (or `./deploy.sh --omarchy`):
 ```bash
 git clone https://github.com/IlyaasK/.dotfiles.git ~/.dotfiles && cd ~/.dotfiles
 bash install-omarchy.sh
 ```
-Installs packages (feh, zsh + plugins), copies your configs (nvim, ghostty, zsh/shell, lf, rofi, tmux), applies the Omarchy Hyprland overrides (no gaps, focus border, `Super+Q/R/N/Shift+K`), sets ghostty + zen defaults, makes zsh the login shell while preserving Omarchy's PATH/aliases, and ports `~/.omp` when `OMP_SOURCE` is set (e.g. `OMP_SOURCE=mac bash install-omarchy.sh`).
+Optional flags: `--with-flatpaks` (Bambu Studio, Ghidra, Obsidian) and `--with-teensy` (`teensy_loader_cli`).
+
+What `install-omarchy.sh` configures:
+- Installs packages (`stow`, `feh`, `zsh` + plugins, `jdk21-openjdk`, `gradle`, `scrcpy`, `android-tools`, `python-pyusb`).
+- Copies portable configs (`nvim`, `zsh`, `shell`, `lf`, `tmux`, `.zshenv`, `~/.local/bin/*`) while preserving Omarchy's dynamically themed Ghostty config and Quickshell menu.
+- Applies `omarchy/hypr/` overrides (`monitors.lua`, `input.lua`, `bindings.lua`, `looknfeel.lua`, `autostart.lua`, `hyprsunset.conf` with 2000K nightlight from 18:00–06:00) and the `Super+Shift+K` Glove80 overlay.
+- Sets defaults (`ghostty`, `zen`), disables the bottom dock (`omarchy dock visibility off`), sets the Firewatch wallpaper, installs `paper-mode` (customized to switch Omarchy to its `White` theme + shader on `Super+Shift+P` and restore on off) + `sero.local-ai`, and installs Herdr integrations (`omp`, `antigravity-cli`, `codex`).
+- Makes `zsh` the login shell while preserving Omarchy's `env-bootstrap` in `~/.zshenv` and ports `~/.omp` when `OMP_SOURCE` is set.
 
 ## Directory Structure
 - `base/` - The core GNU Stow package. Everything in here perfectly mirrors your home folder (`~/`). For example, `base/.config/` maps to `~/.config/`.
@@ -65,8 +72,8 @@ Installs packages (feh, zsh + plugins), copies your configs (nvim, ghostty, zsh/
 - `install-mac.sh` - Installs macOS packages by running `brew bundle`.
 - `install-fedora.sh` - Installs Fedora dnf packages.
 - `install-arch.sh` - Installs Arch pacman/AUR packages (using paru).
-- `install-omarchy.sh` - One-shot **Omarchy** (Arch + Hyprland + Quickshell) setup: packages, configs, Hyprland overrides, defaults, zsh, omp.
-- `omarchy/` - Omarchy-specific configs (Hyprland `bindings.lua` + `looknfeel.lua`, keyboard-layout overlay).
+- `install-omarchy.sh` - One-shot **Omarchy** (Arch + Hyprland + Quickshell) setup: packages, portable configs, Hyprland/hyprsunset overrides, wallpaper, plugins (`paper-mode` + `sero.local-ai`), Herdr integrations, zsh, omp.
+- `omarchy/` - Omarchy-specific overrides (`hypr/{monitors,input,bindings,looknfeel,autostart}.lua`, `hypr/hyprsunset.conf`, `plugins/paper-mode/PaperModeService.qml`, `scripts/kb-layout-overlay.sh`).
 - `setup-zsh-plugins.sh` - Installs Zsh plugins into `${XDG_DATA_HOME:-$HOME/.local/share}/zsh/plugins` for platforms that do not provide them through the package manager.
 - `setup-ai-skills.sh` - Installs Cursor plugins from `cursor/plugins` into Cursor, Claude Code, and Codex.
 - `setup-git.sh` - Configures Git and generates an SSH key for GitHub.

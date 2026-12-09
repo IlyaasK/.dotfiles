@@ -1,20 +1,38 @@
 #!/bin/bash
-# One-shot Omarchy dotfiles setup. Reproduces the ilyaascompute config.
-# Usage:  bash install-omarchy.sh
-#   Optional: OMP_SOURCE=<ssh-host-of-your-other-machine> bash install-omarchy.sh
-#             (ports the secret omp config + keys from that machine)
+# One-shot Omarchy Linux dotfiles setup (x86_64 and Apple Silicon aarch64).
+# Usage:
+#   bash install-omarchy.sh                     # core Omarchy-native setup
+#   bash install-omarchy.sh --with-flatpaks     # also install BambuStudio/Ghidra/Obsidian Flatpaks
+#   bash install-omarchy.sh --with-teensy       # also install/build teensy_loader_cli
+#   OMP_SOURCE=<ssh-host> bash install-omarchy.sh
 set -euo pipefail
 
 DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OM="$DOTFILES_DIR/omarchy"
 OMP_SOURCE="${OMP_SOURCE:-}"
+WITH_FLATPAKS=0
+WITH_TEENSY=0
+
+for arg in "$@"; do
+  case "$arg" in
+    --with-flatpaks) WITH_FLATPAKS=1 ;;
+    --with-teensy)   WITH_TEENSY=1 ;;
+    -h|--help)
+      sed -n '2,7p' "$0"
+      exit 0
+      ;;
+    *) echo "Unknown flag: $arg" >&2; exit 2 ;;
+  esac
+done
 
 step() { printf '\n\033[1;36m▸ %s\033[0m\n' "$*"; }
-copy() { # copy <repo-rel> <home-rel>; backs up any existing real file/dir
+copy() { # copy <repo-rel> <home-rel>; backs up any existing real file/dir once
   local src="$DOTFILES_DIR/$1" tgt="$HOME/$2"
   [ -e "$src" ] || { echo "  skip (missing in repo): $1"; return; }
-  if [ -e "$tgt" ] && [ ! -L "$tgt" ]; then
+  if [ -e "$tgt" ] && [ ! -L "$tgt" ] && [ ! -e "$tgt.omarchy.bak" ]; then
     mv "$tgt" "$tgt.omarchy.bak" 2>/dev/null || true
+  elif [ -e "$tgt" ] || [ -L "$tgt" ]; then
+    rm -rf "$tgt"
   fi
   mkdir -p "$(dirname "$tgt")"
   cp -a "$src" "$tgt"
@@ -25,32 +43,33 @@ ARCH="$(uname -m)"
 step "1/8 Packages (sudo; enter password when prompted)"
 PACMAN_PKGS=(
   stow feh zsh zsh-autosuggestions zsh-syntax-highlighting zsh-history-substring-search
-  flatpak jdk21-openjdk gradle scrcpy android-tools python-pyusb
+  jdk21-openjdk gradle scrcpy android-tools python-pyusb
 )
+if [ "$WITH_FLATPAKS" -eq 1 ]; then
+  PACMAN_PKGS+=(flatpak)
+fi
 if [ "$ARCH" = "x86_64" ]; then
-  PACMAN_PKGS+=(ghidra obsidian teensy-loader-cli)
+  PACMAN_PKGS+=(ghidra obsidian)
+  [ "$WITH_TEENSY" -eq 1 ] && PACMAN_PKGS+=(teensy-loader-cli)
 fi
 sudo pacman -S --needed --noconfirm "${PACMAN_PKGS[@]}" \
     || echo "⚠️  install aborted — run that pacman line manually."
 
-step "2/8 Desktop apps & tools (Flathub native arm64/x86_64 + Teensy CLI)"
-if command -v flatpak >/dev/null 2>&1; then
+step "2/8 Optional Flatpaks & Teensy CLI (opt-in via --with-flatpaks / --with-teensy)"
+if [ "$WITH_FLATPAKS" -eq 1 ] && command -v flatpak >/dev/null 2>&1; then
   flatpak remote-add --if-not-exists --user flathub https://flathub.org/repo/flathub.flatpakrepo \
     || echo "⚠️  failed to add Flathub remote"
   FLATPAK_APPS=(com.bambulab.BambuStudio)
   if [ "$ARCH" != "x86_64" ]; then
-    # Not in Arch Linux ARM extra/; Flathub provides verified native aarch64 builds.
-    # Note: omp also auto-provisions its own headless copy in ~/.omp/ghidra on first use.
     FLATPAK_APPS+=(org.ghidra_sre.Ghidra md.obsidian.Obsidian)
   fi
   flatpak install -y --user flathub "${FLATPAK_APPS[@]}" \
     || echo "⚠️  some Flatpak installs failed — retry: flatpak install --user flathub ${FLATPAK_APPS[*]}"
 else
-  echo "  ⚠️  flatpak not installed; skipping Bambu Studio / Ghidra / Obsidian Flatpaks"
+  echo "  skip Flatpaks (pass --with-flatpaks to install)"
 fi
 
-# Teensy Loader CLI (official repo on x86_64; build from source on aarch64 if absent)
-if ! command -v teensy-loader-cli >/dev/null 2>&1 && ! command -v teensy_loader_cli >/dev/null 2>&1; then
+if [ "$WITH_TEENSY" -eq 1 ] && ! command -v teensy-loader-cli >/dev/null 2>&1 && ! command -v teensy_loader_cli >/dev/null 2>&1; then
   if pacman -Si teensy-loader-cli >/dev/null 2>&1; then
     sudo pacman -S --needed --noconfirm teensy-loader-cli || echo "⚠️  teensy-loader-cli install failed"
   else
@@ -62,68 +81,82 @@ if ! command -v teensy-loader-cli >/dev/null 2>&1 && ! command -v teensy_loader_
       mkdir -p "$HOME/.local/bin"
       install -m 755 "$TL_TMP/src/teensy_loader_cli" "$HOME/.local/bin/teensy_loader_cli"
     else
-      echo "  ⚠️  teensy_loader_cli build failed (GUI loader: https://www.pjrc.com/teensy/loader_linux.html)"
+      echo "  ⚠️  teensy_loader_cli build failed"
     fi
     rm -rf "$TL_TMP"
   fi
-fi
-
-# Optional apps without native aarch64 pacman/Flathub packages
-if [ "$ARCH" = "x86_64" ] && command -v yay >/dev/null 2>&1; then
-  yay -S --needed --noconfirm windscribe-v2-bin zcode-bin android-studio \
-    || echo "⚠️  optional AUR installs failed (windscribe-v2-bin, zcode-bin, android-studio)"
 else
-  echo "  ℹ️  Manual/optional installs on $ARCH:"
-  echo "     - Windscribe VPN (arm64 .deb/.rpm only): https://github.com/Windscribe/Desktop-App/releases/latest"
-  echo "     - ZCode AI editor (arm64 Linux build):   https://zcode.z.ai/"
-  echo "     - Android Studio / ASFP:                 x86_64-only on Linux (no native aarch64 build)"
+  echo "  skip Teensy CLI (pass --with-teensy to install)"
 fi
 
-step "3/8 Copy base configs (nvim, ghostty, zsh/shell, lf, rofi, tmux, .zshenv) — skips hypr (Omarchy owns it)"
-for p in .config/nvim .config/ghostty .config/zsh .config/shell .config/lf .config/rofi .zshenv .tmux.conf; do
+step "3/8 Copy portable base configs (nvim, zsh, shell, lf, tmux, .zshenv) — preserves Omarchy hypr & ghostty"
+for p in .config/nvim .config/zsh .config/shell .config/lf .zshenv .tmux.conf; do
   copy "base/$p" "$p"
 done
-# .local/bin scripts (individual, don't clobber ~/.local)
+# Remove legacy dwm/startx .zprofile symlink from base/.config/zsh
+rm -f "$HOME/.config/zsh/.zprofile"
+mkdir -p "$HOME/.cache/zsh" "$HOME/.local/bin"
 if [ -d "$DOTFILES_DIR/base/.local/bin" ]; then
-  mkdir -p "$HOME/.local/bin"
   for f in "$DOTFILES_DIR"/base/.local/bin/*; do
     [ -f "$f" ] && cp -a "$f" "$HOME/.local/bin/$(basename "$f")"
   done
 fi
 
-step "4/8 Omarchy Hyprland overrides (monitors, input, bindings, looknfeel, overlays, paper mode)"
-mkdir -p "$HOME/.config/hypr/scripts" "$HOME/.config/hypr/shaders"
-for f in monitors.lua input.lua bindings.lua looknfeel.lua; do
+step "4/8 Omarchy Hyprland overrides (monitors, input, bindings, looknfeel, autostart, hyprsunset 2000K, overlays)"
+mkdir -p "$HOME/.config/hypr/scripts"
+for f in monitors.lua input.lua bindings.lua looknfeel.lua autostart.lua hyprsunset.conf; do
   copy "omarchy/hypr/$f" ".config/hypr/$f"
 done
-cp "$OM/scripts/kb-layout-overlay.sh" "$HOME/.config/hypr/scripts/"
+cp -a "$OM/scripts/kb-layout-overlay.sh" "$HOME/.config/hypr/scripts/"
 chmod +x "$HOME/.config/hypr/scripts/kb-layout-overlay.sh"
-# Keyboard layout image + Bigme/Paper-mode scripts and shader (tracked in base)
-for s in glove80_layout.png toggle-paper.py bigme-auto-mode.py; do
-  src="$DOTFILES_DIR/base/.config/hypr/scripts/$s"
-  [ -f "$src" ] && cp -a "$src" "$HOME/.config/hypr/scripts/$s" \
-    || echo "  ⚠️  $s not in repo"
-done
-chmod +x "$HOME/.config/hypr/scripts/toggle-paper.py" "$HOME/.config/hypr/scripts/bigme-auto-mode.py" 2>/dev/null || true
-cp -a "$DOTFILES_DIR/base/.config/hypr/paper-white.png" "$HOME/.config/hypr/paper-white.png" 2>/dev/null || true
-for sh in paper.glsl paper-mode.LICENSE; do
-  src="$DOTFILES_DIR/base/.config/hypr/shaders/$sh"
-  [ -f "$src" ] && cp -a "$src" "$HOME/.config/hypr/shaders/$sh" || true
-done
+if [ -f "$DOTFILES_DIR/base/.config/hypr/scripts/glove80_layout.png" ]; then
+  cp -a "$DOTFILES_DIR/base/.config/hypr/scripts/glove80_layout.png" "$HOME/.config/hypr/scripts/glove80_layout.png"
+fi
 
-step "5/8 Omarchy defaults"
+step "5/8 Omarchy defaults, dock, wallpaper, plugins & Herdr integrations"
 omarchy default terminal ghostty || echo "  ⚠️  terminal default failed"
 omarchy default browser    zen     || echo "  ⚠️  browser default failed"
+omarchy dock visibility    off     || echo "  ⚠️  dock visibility failed"
 
-step "6/8 zsh as login shell + preserve Omarchy in zsh"
+if [ -f "$DOTFILES_DIR/base/.config/hypr/current-wallpaper.jpg" ]; then
+  mkdir -p "$HOME/.config/omarchy/backgrounds/tokyo-night"
+  cp -a "$DOTFILES_DIR/base/.config/hypr/current-wallpaper.jpg" \
+        "$HOME/.config/omarchy/backgrounds/tokyo-night/current-wallpaper.jpg"
+  omarchy theme bg set "$HOME/.config/omarchy/backgrounds/tokyo-night/current-wallpaper.jpg" \
+    || echo "  ⚠️  wallpaper set failed"
+fi
+
+if command -v omarchy >/dev/null 2>&1; then
+  # Paper Mode plugin + White-theme toggle customization
+  PAPER_DIR="$HOME/.config/omarchy/plugins/io.github.prathamesh913.paper-mode"
+  if [ ! -d "$PAPER_DIR" ]; then
+    omarchy plugin add https://github.com/Prathamesh913/paper-mode.git --enable --yes \
+      || echo "  ⚠️  paper-mode plugin install failed"
+  else
+    omarchy plugin enable io.github.prathamesh913.paper-mode --section right 2>/dev/null || true
+  fi
+  if [ -d "$PAPER_DIR/services" ] && [ -f "$OM/plugins/paper-mode/PaperModeService.qml" ]; then
+    cp -a "$OM/plugins/paper-mode/PaperModeService.qml" "$PAPER_DIR/services/PaperModeService.qml"
+  fi
+
+  # Local AI plugin
+  if [ ! -d "$HOME/.config/omarchy/plugins/sero.local-ai" ]; then
+    omarchy plugin add https://github.com/0xSero/omarchy-local-ai --enable --yes \
+      || echo "  ⚠️  omarchy-local-ai plugin install failed"
+  fi
+fi
+
+if command -v herdr >/dev/null 2>&1; then
+  for agent in omp antigravity-cli codex; do
+    herdr integration install "$agent" || echo "  ⚠️  herdr integration install $agent failed"
+  done
+fi
+
+step "6/8 zsh as login shell + preserve Omarchy environment"
 chsh -s /usr/bin/zsh 2>/dev/null || sudo chsh -s /usr/bin/zsh "$(id -un)" 2>/dev/null \
   || echo "  ⚠️  run: sudo chsh -s /usr/bin/zsh"
 if ! grep -q "env-bootstrap" "$HOME/.zshenv" 2>/dev/null; then
   printf '\n# Omarchy environment (preserved for zsh)\nsource /usr/share/omarchy/default/bash/env-bootstrap 2>/dev/null\n' >> "$HOME/.zshenv"
-fi
-ZRC="$HOME/.config/zsh/.zshrc"
-if [ -f "$ZRC" ] && ! grep -q "default/bash/rc" "$ZRC" 2>/dev/null; then
-  sed -i '1a source "${OMARCHY_PATH:-/usr/share/omarchy}/default/bash/rc" 2>/dev/null' "$ZRC"
 fi
 bash "$DOTFILES_DIR/setup-zsh-plugins.sh" 2>/dev/null || true
 
@@ -133,14 +166,15 @@ if [ -n "$OMP_SOURCE" ]; then
   rsync -a -e ssh "$OMP_SOURCE":~/.omp/agent/ "$HOME/.omp/agent/" 2>/dev/null && echo "  ported omp config" || echo "  ⚠️  omp rsync failed"
   rsync -a -e ssh "$OMP_SOURCE":~/.omp/remote-host/ "$HOME/.omp/remote-host/" 2>/dev/null || true
 else
-  echo "  omp config+keys are secret. After setup, transfer from your other machine:"
+  echo "  omp config+keys are secret. Restore from backup or transfer:"
   echo "    rsync -a -e ssh <machine>:~/.omp/agent/ ~/.omp/agent/"
-  echo "    rsync -a -e ssh <machine>:~/.omp/remote-host/ ~/.omp/remote-host/"
 fi
 
-step "8/8 Reload Hyprland"
+step "8/8 Reload Hyprland, hyprsunset & Omarchy shell"
 hyprctl reload 2>/dev/null || true
+setsid uwsm-app -- hyprsunset </dev/null >/dev/null 2>&1 &
+omarchy restart shell 2>/dev/null || true
 
 echo
-echo "✅ Omarchy setup complete. Terminal=ghostty · Browser=zen · zsh=login · overlay=Super+Shift+K."
-echo "   Open a new terminal (or log out/in) to get zsh."
+echo "✅ Omarchy setup complete. Terminal=ghostty (themed) · Browser=zen · Dock=off · Nightlight=2000K · PaperMode=White+shader · zsh=login."
+echo "   Log out and back in so new terminals inherit SHELL=/usr/bin/zsh."

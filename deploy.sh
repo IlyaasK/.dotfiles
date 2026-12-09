@@ -3,6 +3,17 @@ set -e
 
 DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+if [ "${1:-}" = "--omarchy" ]; then
+    shift
+    exec bash "$DOTFILES_DIR/install-omarchy.sh" "$@"
+fi
+
+if command -v omarchy >/dev/null 2>&1 && [ "${FORCE_STOW_BASE:-0}" != "1" ]; then
+    echo "Detected Omarchy Linux — delegating to install-omarchy.sh (preserves Omarchy's hyprland.lua & themed ghostty)."
+    echo "Pass FORCE_STOW_BASE=1 to force raw GNU Stow of base/."
+    exec bash "$DOTFILES_DIR/install-omarchy.sh" "$@"
+fi
+
 # Ensure stow is installed
 if ! command -v stow &> /dev/null; then
     echo "Stow is not installed. Attempting to install it..."
