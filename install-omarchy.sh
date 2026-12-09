@@ -144,6 +144,45 @@ if command -v omarchy >/dev/null 2>&1; then
     omarchy plugin add https://github.com/0xSero/omarchy-local-ai --enable --yes \
       || echo "  ⚠️  omarchy-local-ai plugin install failed"
   fi
+
+  # 2000K Nightlight service clone + Omarchy menu override
+  NL_DIR="$HOME/.config/omarchy/plugins/$(id -un).nightlight"
+  if [ ! -d "$NL_DIR" ]; then
+    omarchy plugin clone omarchy.nightlight || echo "  ⚠️  nightlight plugin clone failed"
+  fi
+  if [ -d "$NL_DIR" ] && [ -f "$OM/plugins/nightlight/Service.qml" ]; then
+    cp -a "$OM/plugins/nightlight/Service.qml" "$NL_DIR/Service.qml"
+  fi
+  if [ -f "$OM/extensions/omarchy-menu.jsonc" ]; then
+    mkdir -p "$HOME/.config/omarchy/extensions"
+    cp -a "$OM/extensions/omarchy-menu.jsonc" "$HOME/.config/omarchy/extensions/omarchy-menu.jsonc"
+  fi
+fi
+
+# Chromium external extensions matching Zen Browser setup
+if command -v chromium >/dev/null 2>&1; then
+  CHROMIUM_EXT_IDS=(
+    eimadpbcbfnmbkopoojfekhnkhdbieeh  # Dark Reader
+    mnjggcdmjocbbbhaepdhchncahnbgone  # SponsorBlock for YouTube
+    gebbhagfogifgggkldgodflihgfeippi  # Return YouTube Dislike
+    khncfooichmfjbepaaaebmommgaepoid  # Unhook
+    phmcfcbljjdlomoipaffekhgfnpndbef  # Hide YouTube Thumbnails
+    mmefeobjcchickbjelledfhagoddcklp  # Hide View Count
+    fjcldmjmjhkklehbacihaiopjklihlgg  # News Feed Eradicator
+    ljipkdpcjbmhkdjjmbbaggebcednbbme  # Behind The Overlay
+    cndibmoanboadcifjkjbdpjgfedanolh  # BetterCampus
+    kabafodfnabokkkddjbnkgbcbmipdlmb  # Tasks for Canvas
+    pnhdnpnnffpijjbnhnipkehhibchdeok  # EpubPress
+    hafcajcllbjnoolpfngclfmmgpikdhlm  # Monochromate
+  )
+  EXT_TMP="$(mktemp -d)"
+  for id in "${CHROMIUM_EXT_IDS[@]}"; do
+    printf '{"external_update_url": "https://clients2.google.com/service/update2/crx"}\n' > "$EXT_TMP/$id.json"
+  done
+  sudo install -d -m 0755 /usr/share/chromium/extensions && \
+    sudo install -m 0644 "$EXT_TMP"/*.json /usr/share/chromium/extensions/ \
+    || echo "  ⚠️  Chromium external extensions install skipped"
+  rm -rf "$EXT_TMP"
 fi
 
 if command -v herdr >/dev/null 2>&1; then
